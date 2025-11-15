@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Emoji Channel Builder — Advanced</title>
+<link rel="icon" href="data:," />
+<style>
+  :root{
+    --bg:#0b1220; --card:#0f1724; --muted:#9aa6bd; --accent:#5eead4;
+    --accent-2:#60a5fa; --glass: rgba(255,255,255,0.03);
+    --radius:14px; --glass-2: rgba(255,255,255,0.02);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background:
+      radial-gradient(800px 400px at 10% 10%, rgba(96,165,250,0.06), transparent 8%),
+      radial-gradient(700px 300px at 90% 90%, rgba(94,234,212,0.03), transparent 6%),
+      var(--bg);
+    color:#e6eef8; display:flex; align-items:center; justify-content:center; padding:28px;
+  }
+
+  .wrap{width:100%; max-width:980px}
+  .card{
+    background: linear-gradient(180deg, rgba(255,255,255,0.014), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.03);
+    border-radius:var(--radius); padding:20px; box-shadow: 0 10px 40px rgba(2,6,23,0.6);
+  }
+
+  header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  header h1{margin:0;font-size:18px}
+  header p{margin:0;color:var(--muted);font-size:13px}
+
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:16px}
+  .panel{background:var(--card); padding:14px; border-radius:12px; border:1px solid var(--glass-2)}
+  label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+
+  input[type="text"], textarea, .search {
+    width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.03);
+    background:transparent; color:inherit; outline:none; font-size:14px;
+  }
+
+  .mode-toggle{display:flex;gap:10px;margin-bottom:10px}
+  .seg{display:inline-flex;border-radius:999px;overflow:hidden;border:1px solid rgba(255,255,255,0.03)}
+  .seg button{background:transparent;border:0;padding:8px 12px;color:var(--muted);cursor:pointer;font-weight:600}
+  .seg button.active{background:linear-gradient(90deg,var(--accent-2),var(--accent)); color: black}
+
+  .emoji-button{
+    display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:10px; cursor:pointer;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border:1px solid rgba(255,255,255,0.03);
+    font-size:18px;
+  }
+
+  .emoji-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(36px,1fr)); gap:8px; max-height:220px; overflow:auto; padding:6px}
+  .emoji-item{height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;font-size:20px}
+  .emoji-item:hover{background:rgba(255,255,255,0.02)}
+
+  .suggestions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .chip{padding:6px 8px;border-radius:999px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.02);cursor:pointer}
+
+  .preview{margin-top:12px;padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid rgba(255,255,255,0.02)}
+  .result{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace; font-size:18px; white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .controls{display:flex;gap:8px;align-items:center}
+
+  .small{font-size:13px;color:var(--muted)}
+  .muted{color:var(--muted)}
+
+  .footer{margin-top:12px;color:var(--muted);font-size:13px;text-align:center}
+
+  /* responsive */
+  @media (max-width:920px){
+    .grid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header>
+        <div>
+          <h1>Emoji Channel Builder — Advanced</h1>
+          <p class="small">Toggle picker / auto-from-description. Choose from suggested emoji category when using description.</p>
+        </div>
+      </header>
+
+      <div class="grid">
+        <!-- Left panel: inputs -->
+        <div class="panel" aria-labelledby="inputs">
+          <div class="mode-toggle">
+            <div class="seg" role="tablist" aria-label="Mode">
+              <button id="modePickerBtn" class="active" role="tab" aria-selected="true">Emoji Picker</button>
+              <button id="modeAutoBtn" role="tab">Auto from Description</button>
+            </div>
+            <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+              <label class="small" for="smallCapsToggle">Small-caps + hyphens</label>
+              <input id="smallCapsToggle" type="checkbox" checked />
+            </div>
+          </div>
+
+          <!-- Emoji Picker block -->
+          <div id="pickerBlock">
+            <label>Emoji Picker <span class="small muted"> (search or click)</span></label>
+            <input id="emojiSearch" class="search" placeholder="Search emojis (e.g. book, sword, person)" aria-label="search emojis" />
+
+            <div style="margin-top:10px" aria-hidden="false">
+              <div class="emoji-grid" id="emojiGrid" role="listbox" aria-label="Emoji grid"></div>
+            </div>
+          </div>
+
+          <!-- Auto description block -->
+          <div id="autoBlock" style="display:none">
+            <label>Emoji Description <span class="small muted">(type a word like "news", "hammer", "gaming")</span></label>
+            <input id="descInput" type="text" placeholder="e.g. news, book, hammer" />
+            <div class="small muted" style="margin-top:8px">Suggested emoji category — click one to use it:</div>
+            <div id="suggestedArea" class="suggestions" style="margin-top:8px"></div>
+          </div>
+
+          <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+            <div>
+              <label>Text to convert</label>
+              <input id="textInput" type="text" placeholder="e.g. server owners, staff info" />
+              <div class="small muted" style="margin-top:6px">Spaces → hyphens when small-caps toggle ON. Punctuation trimmed.</div>
+            </div>
+          </div>
+
+          <div class="preview" style="margin-top:14px">
+            <div class="result" id="result">〘🧑‍💼〙▏</div>
+            <div class="controls">
+              <button id="copyBtn" class="emoji-button" title="Copy to clipboard">📋 Copy</button>
+              <button id="downloadBtn" class="emoji-button" title="Download as .txt">⬇️ Download</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right panel: big emoji list + picker preview -->
+        <aside class="panel" aria-labelledby="palette">
+          <label>Top ~100 Emojis (click to use)</label>
+          <div style="margin-top:10px">
+            <div id="bigGrid" class="emoji-grid"></div>
+          </div>
+
+          <div style="margin-top:12px">
+            <label>Selected Emoji</label>
+            <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+              <div id="selectedEmoji" class="emoji-button" style="font-size:28px">🧑‍💼</div>
+              <div style="flex:1">
+                <div class="small muted">Click the emoji to clear. Or select another.</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <label>Search results (from description mode)</label>
+            <div id="descMatches" class="emoji-grid" style="margin-top:8px"></div>
+          </div>
+
+        </aside>
+      </div>
+
+      <div class="footer">Built with a large emoji set, description-driven suggestions, and small-caps conversion.</div>
+    </div>
+  </div>
+
+<script>
+/* ---------- small-caps mapping ---------- */
+const SMALL_CAPS = {
+  'a':'ᴀ','b':'ʙ','c':'ᴄ','d':'ᴅ','e':'ᴇ','f':'ꜰ','g':'ɢ','h':'ʜ','i':'ɪ',
+  'j':'ᴊ','k':'ᴋ','l':'ʟ','m':'ᴍ','n':'ɴ','o':'ᴏ','p':'ᴘ','q':'q','r':'ʀ',
+  's':'ꜱ','t':'ᴛ','u':'ᴜ','v':'ᴠ','w':'ᴡ','x':'x','y':'ʏ','z':'ᴢ'
+};
+
+function convertToSmallCapsHyphen(s){
+  if(!s) return '';
+  s = s.replace(/[_]+/g,' ').trim();
+  s = s.replace(/[!@#$%^&*()=+\[\]{};:"<>?\\/`~.,]+/g,'');
+  s = s.replace(/\s+/g,' ');
+  const parts = s.split(' ').map(part=>{
+    let out='';
+    for(const ch of part){
+      if(/[A-Za-z]/.test(ch)) out += SMALL_CAPS[ch.toLowerCase()] || ch.toUpperCase();
+      else if(/[0-9\-]/.test(ch)) out += ch;
+    }
+    return out;
+  }).filter(Boolean);
+  return parts.join('-');
+}
+
+/* ---------- large emoji set (~100 common emojis) ---------- */
+const TOP_EMOJIS = [
+'😀','😁','😂','🤣','😃','😄','😅','😆','😉','😊','😎','😍','😘','🤩','🤔','🤨','😏','😬','😭','😢',
+'😡','😠','😴','🤖','👤','👥','👨','👩','🧑‍💼','🧑','👮','👩‍⚕️','👨‍⚕️','🧑‍⚕️','🧑‍🏫','👩‍🏫','👨‍🏫',
+'📰','📜','📕','📄','📚','✍️','📝','📊','📈','📉','🎯','⚖️','⚔️','🛡️','🔨','🛠️','🏓','✈️','🚨','🔔',
+'🖼️','🎮','🎧','🎵','💡','🔍','🧭','🌍','🌎','🌏','🌳','🔥','💧','⛰️','🏙️','🛣️','🚗','🚀','⚡','💰',
+'🤝','💬','📥','📤','📁','🗂️','🔒','🔓','⚠️','❗','❓','✅','❌','💀','🧩','🧠','🧾','🪙','🏆','🎖️','🏅',
+'📣','📢','🧭','🧪','🔬','🔭','💻','🖥️','📱','📡','🧭','🎥','📸','🔗','🧯','🩺'
+];
+
+/* ---------- keyword -> emoji category mapping (examples, extensible) ----------
+   Each keyword maps to an array of matching emojis (category). When user types a description,
+   we will lookup keywords and show the union of matched emojis as suggestions.
+*/
+const KEYWORD_MAP = {
+  'news': ['📰','📣','📢','🗞️','📜'],
+  'press': ['📰','📜','📄'],
+  'rule': ['📜','⚖️','📝'],
+  'rules': ['📜','📕','⚖️'],
+  'staff': ['🧑‍💼','👥','👤'],
+  'owner': ['🧑‍💼','👔','💼'],
+  'client': ['🧑‍💼','💼','🤝'],
+  'server': ['🖥️','📡','📁'],
+  'log': ['📁','📥','📤','🗂️'],
+  'moderator': ['🛡️','🔨','🛠️','⚔️'],
+  'auto': ['🛡️','⚙️','🤖'],
+  'alert': ['🚨','❗','⚠️'],
+  'book': ['📕','📚','📖'],
+  'paper': ['📄','📰','📜'],
+  'sword': ['⚔️','🗡️'],
+  'shield': ['🛡️','🧭'],
+  'hammer': ['🔨','🛠️','⚒️'],
+  'write': ['✍️','📝','🖊️'],
+  'editor': ['📝','✍️','🖋️'],
+  'image': ['🖼️','📸','🎥'],
+  'media': ['🎥','📺','📻'],
+  'gaming': ['🎮','🕹️','🎧'],
+  'music': ['🎵','🎧','🎸'],
+  'finance': ['💰','🪙','📈'],
+  'health': ['🩺','💊','⚕️'],
+  'science': ['🔬','🧪','🔭'],
+  'transport': ['✈️','🚗','🚀'],
+  'people': ['👥','👤','🧑'],
+  'team': ['👥','🤝','🏆'],
+  'ping': ['📳','🏓','🔔'],
+  'skull': ['💀','☠️'],
+  'robot': ['🤖','🧠'],
+  'alerting': ['🚨','⚠️','❗']
+};
+
+/* Helper: return unique array preserving order */
+function uniq(arr){
+  const seen = new Set();
+  const out = [];
+  for(const x of arr){
+    if(!seen.has(x)){ seen.add(x); out.push(x); }
+  }
+  return out;
+}
+
+/* ---------- DOM refs ---------- */
+const emojiGrid = document.getElementById('emojiGrid');
+const bigGrid = document.getElementById('bigGrid');
+const selectedEmojiEl = document.getElementById('selectedEmoji');
+const resultEl = document.getElementById('result');
+const textInput = document.getElementById('textInput');
+const copyBtn = document.getElementById('copyBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const smallCapsToggle = document.getElementById('smallCapsToggle');
+
+const modePickerBtn = document.getElementById('modePickerBtn');
+const modeAutoBtn = document.getElementById('modeAutoBtn');
+const pickerBlock = document.getElementById('pickerBlock');
+const autoBlock = document.getElementById('autoBlock');
+const descInput = document.getElementById('descInput');
+const suggestedArea = document.getElementById('suggestedArea');
+const emojiSearch = document.getElementById('emojiSearch');
+const descMatches = document.getElementById('descMatches');
+
+/* ---------- initialize big palette & small palette ---------- */
+function makeEmojiButton(emoji){
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'emoji-item';
+  btn.textContent = emoji;
+  btn.title = emoji;
+  btn.addEventListener('click', ()=>{
+    setSelectedEmoji(emoji);
+  });
+  return btn;
+}
+
+for(const e of TOP_EMOJIS){
+  bigGrid.appendChild(makeEmojiButton(e));
+}
+
+/* populate emojiGrid (searchable small palette) */
+function populateEmojiGrid(filter=''){
+  emojiGrid.innerHTML = '';
+  const f = filter.trim().toLowerCase();
+  let list = TOP_EMOJIS.slice();
+  if(f){
+    // simple keyword matching on emoji names via KEYWORD_MAP inverse
+    const matches = [];
+    for(const k in KEYWORD_MAP){
+      if(k.includes(f) || f.includes(k)){
+        matches.push(...KEYWORD_MAP[k]);
+      }
+    }
+    // also fuzzy include emojis whose unicode name contains the filter? (not available)
+    // fallback: show intersection of TOP_EMOJIS and matches
+    const chosen = list.filter(e=>matches.includes(e));
+    list = chosen.length ? chosen : list;
+  }
+  for(const em of list){
+    emojiGrid.appendChild(makeEmojiButton(em));
+  }
+}
+
+/* ---------- mode switching ---------- */
+modePickerBtn.addEventListener('click', ()=>{
+  modePickerBtn.classList.add('active'); modePickerBtn.setAttribute('aria-selected','true');
+  modeAutoBtn.classList.remove('active'); modeAutoBtn.setAttribute('aria-selected','false');
+  pickerBlock.style.display = ''; autoBlock.style.display = 'none';
+  updateResult();
+});
+modeAutoBtn.addEventListener('click', ()=>{
+  modeAutoBtn.classList.add('active'); modeAutoBtn.setAttribute('aria-selected','true');
+  modePickerBtn.classList.remove('active'); modePickerBtn.setAttribute('aria-selected','false');
+  pickerBlock.style.display = 'none'; autoBlock.style.display = '';
+  updateResult();
+});
+
+/* ---------- selection and UI logic ---------- */
+let selectedEmoji = '🧑‍💼';
+function setSelectedEmoji(e){
+  selectedEmoji = e || '';
+  selectedEmojiEl.textContent = e || '';
+  updateResult();
+}
+
+/* clear selected emoji when clicking selected area */
+selectedEmojiEl.addEventListener('click', ()=>{
+  setSelectedEmoji('');
+});
+
+/* emoji search input */
+emojiSearch.addEventListener('input', (ev)=>{
+  populateEmojiGrid(ev.target.value);
+});
+
+/* initial render */
+populateEmojiGrid();
+updateResult();
+
+/* ---------- auto description logic (Option 2: category suggestions) ---------- */
+function getSuggestionsForDescription(desc){
+  if(!desc) return [];
+  const tokens = desc.toLowerCase().split(/\s+/).map(t=>t.trim()).filter(Boolean);
+  let matches = [];
+  for(const t of tokens){
+    // direct keyword match
+    if(KEYWORD_MAP[t]) matches.push(...KEYWORD_MAP[t]);
+    // partial matches
+    for(const k in KEYWORD_MAP){
+      if(k.includes(t) || t.includes(k)) matches.push(...KEYWORD_MAP[k]);
+    }
+  }
+  // fuzzy fallback: include emojis whose common forms might match token (not exhaustive)
+  return uniq(matches).slice(0,24);
+}
+
+/* update suggested area when typing description */
+descInput.addEventListener('input', (ev)=>{
+  const d = ev.target.value.trim();
+  const sug = getSuggestionsForDescription(d);
+  suggestedArea.innerHTML = '';
+  descMatches.innerHTML = '';
+  if(sug.length){
+    for(const em of sug){
+      const c = document.createElement('button');
+      c.type='button'; c.className='chip';
+      c.textContent = em;
+      c.title = em;
+      c.addEventListener('click', ()=>{ setSelectedEmoji(em); });
+      suggestedArea.appendChild(c);
+
+      // also show in descMatches big area
+      const btn = makeEmojiButton(em);
+      btn.addEventListener('click', ()=> setSelectedEmoji(em));
+      descMatches.appendChild(btn);
+    }
+  } else {
+    // if nothing found, show a small hint
+    const hint = document.createElement('div');
+    hint.className='small muted';
+    hint.textContent = 'No direct matches found — try synonyms (e.g. "book" → rules, press, docs).';
+    suggestedArea.appendChild(hint);
+  }
+  updateResult();
+});
+
+/* ---------- text input behavior ---------- */
+textInput.addEventListener('input', updateResult);
+smallCapsToggle.addEventListener('change', updateResult);
+
+/* ---------- update result ---------- */
+function updateResult(){
+  const useAuto = modeAutoBtn.classList.contains('active');
+  // if auto mode and description present -> suggestions available; selected emoji may come from suggested or manual picks
+  if(useAuto){
+    // ensure suggested area shows something for current desc
+    const d = descInput.value.trim();
+    if(d) {
+      const sug = getSuggestionsForDescription(d);
+      // show them if not already shown (descInput listener does this)
+      // but if user hasn't clicked an emoji yet, set default to first suggestion
+      if(!selectedEmoji && sug.length) setSelectedEmoji(sug[0]);
+    } else {
+      // no desc — don't change selected emoji
+    }
+  } else {
+    // picker mode — keep selected emoji as user clicked
+  }
+
+  const emojiPart = selectedEmoji ? `〘${selectedEmoji}〙▏` : '';
+  const rawText = textInput.value || '';
+  const useSmall = smallCapsToggle.checked;
+  const textPart = useSmall ? convertToSmallCapsHyphen(rawText) : rawText;
+  // if no text but emoji exists, show template with trailing divider
+  const out = (!textPart && selectedEmoji) ? `${emojiPart}` : `${emojiPart}${textPart}`;
+  resultEl.textContent = out || '〘🧑‍💼〙▏';
+}
+
+/* ---------- copy & download ---------- */
+copyBtn.addEventListener('click', async ()=>{
+  try{
+    await navigator.clipboard.writeText(resultEl.textContent);
+    copyBtn.textContent = 'Copied ✓';
+    setTimeout(()=> copyBtn.textContent = '📋 Copy', 1200);
+  }catch(e){
+    copyBtn.textContent = 'Copy failed';
+    setTimeout(()=> copyBtn.textContent = '📋 Copy', 1200);
+  }
+});
+
+downloadBtn.addEventListener('click', ()=>{
+  const txt = resultEl.textContent || '';
+  const blob = new Blob([txt], {type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'channel-name.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+});
+
+/* ---------- keyboard niceties ---------- */
+document.addEventListener('keydown', (e)=>{
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k'){
+    e.preventDefault(); document.getElementById('emojiSearch').focus();
+  }
+});
+</script>
+</body>
+</html>
